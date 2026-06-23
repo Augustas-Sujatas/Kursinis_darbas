@@ -1,0 +1,245 @@
+#include <iostream>
+#include <vector>
+#include <chrono>
+#include <iomanip>
+#include <random>
+#include <algorithm>
+#include <ctime>
+
+using namespace std;
+using namespace chrono;
+
+// statistikos strukturos
+
+struct InsertionStats {
+    long long comparisons = 0;
+    long long swaps = 0;
+};
+
+struct MergeStats {
+    long long comparisons = 0;
+    long long assignments = 0;
+};
+
+// instertion sort
+
+void insertionSort(vector<int>& arr, InsertionStats& stats) {
+    int n = arr.size();
+    
+    for (int i = 1; i < n; i++) {
+        int key = arr[i];
+        int j = i - 1;
+        
+        while (j >= 0 && arr[j] > key) {
+            stats.comparisons++;
+            arr[j + 1] = arr[j];
+            stats.swaps++;
+            j--;
+        }
+        
+        if (j >= 0) {
+            stats.comparisons++;
+        }
+        
+        arr[j + 1] = key;
+        
+        if (j + 1 != i) {
+            stats.swaps++;
+        }
+    }
+}
+
+// merge sort
+
+void merge(vector<int>& arr, int left, int mid, int right, MergeStats& stats) {
+    int n1 = mid - left + 1;
+    int n2 = right - mid;
+    
+    vector<int> leftArr(n1), rightArr(n2);
+    
+    for (int i = 0; i < n1; i++) {
+        leftArr[i] = arr[left + i];
+        stats.assignments++;
+    }
+    for (int j = 0; j < n2; j++) {
+        rightArr[j] = arr[mid + 1 + j];
+        stats.assignments++;
+    }
+    
+    int i = 0, j = 0, k = left;
+    
+    while (i < n1 && j < n2) {
+        stats.comparisons++;
+        if (leftArr[i] <= rightArr[j]) {
+            arr[k] = leftArr[i];
+            i++;
+        } else {
+            arr[k] = rightArr[j];
+            j++;
+        }
+        stats.assignments++;
+        k++;
+    }
+    
+    while (i < n1) {
+        arr[k] = leftArr[i];
+        stats.assignments++;
+        i++;
+        k++;
+    }
+    
+    while (j < n2) {
+        arr[k] = rightArr[j];
+        stats.assignments++;
+        j++;
+        k++;
+    }
+}
+
+void mergeSort(vector<int>& arr, int left, int right, MergeStats& stats) {
+    if (left >= right) return;
+    
+    int mid = left + (right - left) / 2;
+    mergeSort(arr, left, mid, stats);
+    mergeSort(arr, mid + 1, right, stats);
+    merge(arr, left, mid, right, stats);
+}
+
+void mergeSort(vector<int>& arr, MergeStats& stats) {
+    mergeSort(arr, 0, arr.size() - 1, stats);
+}
+
+// duomenu generavimas
+
+vector<int> generateRandom(int size) {
+    vector<int> arr(size);
+    for (int i = 0; i < size; i++) {
+        arr[i] = rand() % (size * 10) + 1;
+    }
+    return arr;
+}
+
+vector<int> generateSorted(int size) {
+    vector<int> arr(size);
+    for (int i = 0; i < size; i++) {
+        arr[i] = i + 1;
+    }
+    return arr;
+}
+
+vector<int> generateReversed(int size) {
+    vector<int> arr(size);
+    for (int i = 0; i < size; i++) {
+        arr[i] = size - i;
+    }
+    return arr;
+}
+
+// testavimo funkcija
+
+void testAlgorithm(const vector<int>& originalData, 
+                   const string& algorithmName,
+                   long long& outTime,
+                   long long& outComparisons,
+                   long long& outOperations) {
+    
+    vector<int> data = originalData;
+    
+    if (algorithmName == "InsertionSort") {
+        InsertionStats stats;
+        auto start = high_resolution_clock::now();
+        insertionSort(data, stats);
+        auto end = high_resolution_clock::now();
+        
+        outTime = duration_cast<microseconds>(end - start).count();
+        outComparisons = stats.comparisons;
+        outOperations = stats.swaps;
+        
+    } else if (algorithmName == "MergeSort") {
+        MergeStats stats;
+        auto start = high_resolution_clock::now();
+        mergeSort(data, stats);
+        auto end = high_resolution_clock::now();
+        
+        outTime = duration_cast<microseconds>(end - start).count();
+        outComparisons = stats.comparisons;
+        outOperations = stats.assignments;
+    }
+}
+
+// pagrindine funkcija
+
+int main() {
+    srand(time(NULL));
+    
+    vector<int> sizes = {5000, 10000, 50000};
+    vector<string> dataTypes = {"Random", "Sorted", "Reversed"};
+    const int RUNS = 5;
+    
+    cout << "\n";
+    cout << "===========================================================================\n";
+    cout << "                     RIKIAVIMO ALGORITMU ANALIZE\n";
+    cout << "===========================================================================\n";
+    cout << "Kiekvienas testas kartojamas " << RUNS << " kartus, pateikiamas vidurkis\n";
+    cout << "Laikas matuojamas mikrosekundemis (μs)\n";
+    cout << "===========================================================================\n\n";
+    
+    cout << "+----------+------------+---------------+--------------+----------------+------------------+\n";
+    cout << "|   Size   | Data Type  |   Algorithm   |  Time (μs)   |  Comparisons   |   Swaps/Assigns  |\n";
+    cout << "+----------+------------+---------------+--------------+----------------+------------------+\n";
+    
+    for (int size : sizes) {
+        for (const string& dataType : dataTypes) {
+            
+            vector<int> originalData;
+            if (dataType == "Random") {
+                originalData = generateRandom(size);
+            } else if (dataType == "Sorted") {
+                originalData = generateSorted(size);
+            } else {
+                originalData = generateReversed(size);
+            }
+            
+            long long totalTimeIns = 0, totalCompIns = 0, totalOpsIns = 0;
+            for (int run = 0; run < RUNS; run++) {
+                long long time, comp, ops;
+                testAlgorithm(originalData, "InsertionSort", time, comp, ops);
+                totalTimeIns += time;
+                totalCompIns += comp;
+                totalOpsIns += ops;
+            }
+            
+            cout << "| " << setw(8) << size 
+                 << " | " << setw(10) << dataType 
+                 << " | " << setw(13) << "InsertionSort"
+                 << " | " << setw(12) << totalTimeIns / RUNS
+                 << " | " << setw(14) << totalCompIns / RUNS
+                 << " | " << setw(16) << totalOpsIns / RUNS << " |\n";
+            
+            long long totalTimeMerge = 0, totalCompMerge = 0, totalOpsMerge = 0;
+            for (int run = 0; run < RUNS; run++) {
+                long long time, comp, ops;
+                testAlgorithm(originalData, "MergeSort", time, comp, ops);
+                totalTimeMerge += time;
+                totalCompMerge += comp;
+                totalOpsMerge += ops;
+            }
+            
+            cout << "| " << setw(8) << size 
+                 << " | " << setw(10) << dataType 
+                 << " | " << setw(13) << "MergeSort"
+                 << " | " << setw(12) << totalTimeMerge / RUNS
+                 << " | " << setw(14) << totalCompMerge / RUNS
+                 << " | " << setw(16) << totalOpsMerge / RUNS << " |\n";
+                 
+            cout << "+----------+------------+---------------+--------------+----------------+------------------+\n";
+        }
+    }
+    
+    cout << "\n";
+    cout << "===========================================================================\n";
+    cout << "                         TESTAVIMAS BAIGTAS\n";
+    cout << "===========================================================================\n";
+    
+    return 0;
+}
